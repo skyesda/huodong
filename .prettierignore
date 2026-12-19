@@ -1,0 +1,8 @@
+node_modules/
+web/node_modules/
+web/dist/
+web/tmp/
+web/output/
+web/.playwright-cli/
+package-lock.json
+*.tsbuildinfo

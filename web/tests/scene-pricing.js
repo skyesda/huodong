@@ -1,0 +1,40 @@
+async (page) => {
+  // 仅在全新的测试会话执行，修改该会话的示例价格表。
+  const root = page.url().split('#')[0] + '#/';
+  const price = () => page.locator('.sc-price b').innerText({ timeout: 10000 });
+  const project = root + 'projects/proj_demo1?tab=scene';
+  const btn = (name) => page.getByRole('button', { name, exact: true });
+  await page.setViewportSize({ width: 1600, height: 1160 });
+  await page.goto(project);
+  const before = await price();
+  if (!before.includes('16,376.36')) throw Error('请使用全新测试会话，当前报价为' + before);
+  await page.getByRole('tab', { name: /点位图/ }).click();
+  const surface = page.locator('.konvajs-content');
+  await surface.waitFor();
+  await page.waitForTimeout(600);
+  const b = await surface.boundingBox();
+  const x = b.x + (b.width * 5.8) / 18,
+    y = b.y + (b.height * 6.9) / 12;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - b.width / 18, y, { steps: 12 });
+  await page.mouse.up();
+  const name = await page.locator('.prop-grid input').first().inputValue({ timeout: 3000 });
+  if (!name.includes('贵宾椅')) throw Error('座椅拖动没有选中整组');
+  await page.getByRole('button', { name: /^撤销/ }).first().click();
+  await page.goto(root + 'price-tables');
+  const basis = page.getByLabel(/主背景板.*面积计算/).first();
+  if ((await basis.inputValue()) !== 'front') throw Error('背景板没有按正面计量');
+  const unitPrice = basis.locator('xpath=ancestor::tr').locator('input.cell.num').first();
+  if (Number(await unitPrice.inputValue()) !== 85) throw Error('示例单价不匹配');
+  await unitPrice.fill('95.00');
+  await unitPrice.press('Tab');
+  await btn('保存为 V2').click();
+  await page.getByRole('dialog').getByRole('button', { name: '保存为 V2' }).click({ timeout: 5000 });
+  await btn('保存为 V3').waitFor({ timeout: 8000 });
+  await page.goto(project);
+  await page.reload();
+  const after = await price();
+  if (!after.includes('16,757.96')) throw Error('36平方米调价后含税金额有误 ' + after);
+  return { before, after, name };
+};

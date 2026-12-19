@@ -1,0 +1,30 @@
+async (page) => {
+  const dir = 'output/playwright/premium/';
+  const click = (name) => page.getByRole('button', { name, exact: true }).click({ timeout: 20000 });
+  const save = async (name, label) => {
+    await click('导出与分享');
+    const wait = page.waitForEvent('download', { timeout: 25000 });
+    await page.getByRole('button', { name: label }).click();
+    await (await wait).saveAs(dir + name);
+  };
+  await click('实景');
+  await save('private.html', /离线交互预览/);
+  await page.getByRole('button', { name: /场地还原/ }).click();
+  await click('照片配准');
+  await page.getByLabel(/允许将这张现场照片/).check();
+  await click('应用场地');
+  await click('实景');
+  await page.waitForTimeout(1000);
+  await save('matched.html', /离线交互预览/);
+  await save('matched-hd.png', /当前视角示意图/);
+  await click('导出中心');
+  await page.getByRole('button', { name: '开始完整导出', exact: true }).first().click();
+  const result = page.locator('.exp-result');
+  await result.waitFor({ timeout: 60000 });
+  const msg = await result.innerText();
+  if (!msg.includes('全部文件通过自检') || !msg.includes('现场照片合成示意')) throw Error(msg);
+  const wait = page.waitForEvent('download');
+  await result.getByRole('button', { name: '下载' }).last().click();
+  await (await wait).saveAs(dir + 'matched.zip');
+  return 'photo delivery OK';
+};

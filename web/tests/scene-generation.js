@@ -1,0 +1,26 @@
+async (page) => {
+  await page.goto(page.url().split('#')[0] + '#/new');
+  const click = async (name) => page.getByRole('button', { name }).first().click({ timeout: 6000 });
+  await click(/使用自绘示例底图/);
+  await page.getByRole('button', { name: /改用示例底图/ }).waitFor({ timeout: 4500 });
+  await click('下一步');
+  await click('填入示例需求');
+  await click('解析需求');
+  await click('下一步');
+  await click(/图宽 = /);
+  await page.getByLabel('A–B 实际距离（米）').fill('21');
+  const start = Date.now();
+  await click('生成布置方案');
+  await page.getByRole('button', { name: '全景', exact: true }).waitFor({ timeout: 15000 });
+  const elapsed = Date.now() - start;
+  const info = await page.locator('.sc-caption').innerText();
+  if (!info.includes('21 × 14 m')) throw new Error('比例尺标定未生效');
+  const input = page.getByPlaceholder(/试试「生成/);
+  await input.fill('生成蓝白科技风 3D 方案，主舞台宽 9 米，添加 2 台帕灯');
+  await input.press('Enter');
+  await page.getByRole('button', { name: '帕灯 × 2' }).waitFor({ timeout: 5000 });
+  await click('切换夜景');
+  await page.waitForTimeout(2300);
+  await page.screenshot({ path: 'output/playwright/generated.png' });
+  return { elapsed, info, quote: await page.locator('.sc-price').innerText() };
+};

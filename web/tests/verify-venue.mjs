@@ -1,0 +1,30 @@
+import JSZip from 'jszip';
+import { readFile } from 'node:fs/promises';
+import assert from 'node:assert/strict';
+const dir = 'output/playwright/premium/';
+const payload = (html) => JSON.parse(html.match(/<script id="scene" type="application\/json">([^<]+)<\/script>/)[1]);
+const local = payload(await readFile(dir + 'private.html', 'utf8'));
+assert.equal(local.photo, undefined);
+assert.equal(local.venue.photoFit, undefined);
+assert.ok(!JSON.stringify(local).includes('hall.png'));
+const customer = payload(await readFile(dir + 'matched.html', 'utf8'));
+assert.equal(customer.photo.fit.image.length, 4);
+assert.equal(customer.photo.fit.plan.length, 4);
+assert.match(customer.photo.url, /^data:image\/jpeg;base64,/);
+for (const key of ['assetId', 'hall.png', 'rawText', 'budget', 'clientName', 'priceTable']) {
+  assert.ok(!JSON.stringify(customer).includes(key));
+}
+const high = await readFile(dir + 'matched-hd.png');
+assert.equal(high.readUInt32BE(16), 2560);
+assert.equal(high.readUInt32BE(20), 1600);
+assert.ok(high.includes('Provider=threejs'));
+console.log('未授权分享排除原图、授权重编码、隐私字段、2560 × 1600 PNG 通过');
+const zip = await JSZip.loadAsync(await readFile(dir + 'matched.zip'));
+const scene = payload(await zip.file('3D布置示意.html').async('string'));
+assert.equal(scene.photo.url, customer.photo.url);
+const png = await zip.file('效果图/3D现场照片合成示意.png').async('nodebuffer');
+assert.ok(png.includes('Provider=threejs'));
+const pptx = await JSZip.loadAsync(await zip.file(/\.pptx$/)[0].async('nodebuffer'));
+const slides = await Promise.all(pptx.file(/^ppt\/slides\/slide\d+\.xml$/).map((f) => f.async('string')));
+assert.ok(slides.some((xml) => xml.includes('3D 现场照片合成示意') && xml.includes('<p:pic>')));
+console.log('授权照片的离线页、合成图标识、PPTX 和交付包通过');
